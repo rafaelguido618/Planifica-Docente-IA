@@ -1,0 +1,1616 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LANIFICADOCENTE — MVP (Single File)</title>
+  <meta name="description" content="Planificación educativa: sílabos, metodologías, planes de clase, evaluaciones, guiones, juegos, exportaciones y paywall Pro en un solo archivo." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfeff', 100: '#cffafe', 200: '#a5f3fc', 300: '#67e8f9', 400: '#22d3ee',
+              500: '#06b6d4', 600: '#0891b2', 700: '#0e7490', 800: '#155e75', 900: '#164e63', 950: '#083344'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- DOCX generator (client-side) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js"></script>
+  <!-- Lemon Squeezy checkout overlay -->
+  <script src="https://cdn.lemonsqueezy.com/checkout.js" defer></script>
+  <style>
+    /* Small tweaks for modal scroll lock */
+    body.modal-open { overflow: hidden; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3">
+        <div class="flex items-center gap-3">
+          <img id="app-logo" src="" alt="Escudo/Logo" class="hidden h-9 w-9 rounded object-cover ring-1 ring-slate-200" />
+          <div>
+            <div class="text-sm text-slate-500">LANIFICADOCENTE — MVP EN UN SOLO ARCHIVO</div>
+            <div id="institution-line" class="text-xs text-slate-400"></div>
+          </div>
+        </div>
+        <div class="flex-1"></div>
+        <div id="user-pill" class="flex items-center gap-2"></div>
+        <button id="buy-pro-top" class="ls-open rounded-md bg-brand-600 hover:bg-brand-700 text-white text-sm px-3 py-1.5 hidden" data-ls-checkout="https://example-store.lemonsqueezy.com/checkout/buy/pro-plan">
+          Comprar Pro
+        </button>
+      </div>
+    </header>
+
+    <!-- Nav -->
+    <nav class="bg-white border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex gap-1 overflow-x-auto py-2" id="nav"></div>
+      </div>
+    </nav>
+
+    <!-- Main -->
+    <main class="flex-1">
+      <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        <div id="view"></div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-xs text-slate-500">
+        <div id="footer-line"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/50" aria-hidden="true"></div>
+    <div class="relative mx-auto my-10 max-w-lg bg-white rounded-xl shadow-xl p-6">
+      <div class="flex items-start gap-3">
+        <div class="shrink-0 rounded-full bg-brand-100 p-2 text-brand-700">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path fill-rule="evenodd" d="M12 2.25a.75.75 0 01.75.75v.878A8.25 8.25 0 112.25 12a.75.75 0 011.5 0 8.25 8.25 0 1010.5-7.122V3a.75.75 0 01.75-.75z" clip-rule="evenodd"/><path d="M12 6.75a.75.75 0 01.75.75v4.69l3.53 3.53a.75.75 0 11-1.06 1.06l-3.75-3.75A.75.75 0 0111.25 12V7.5a.75.75 0 01.75-.75z"/></svg>
+        </div>
+        <div class="flex-1">
+          <h3 class="text-lg font-semibold">Función Pro</h3>
+          <p class="text-sm text-slate-600 mt-1">Desbloquea exportación a DOCX, IA de metodologías y más con el plan Pro.</p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a id="ls-link" href="https://example-store.lemonsqueezy.com/checkout/buy/pro-plan" class="ls-open inline-flex items-center gap-2 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-sm px-3 py-2" data-ls-checkout="https://example-store.lemonsqueezy.com/checkout/buy/pro-plan">
+              Abrir Checkout
+            </a>
+            <button id="simulate-purchase" class="inline-flex items-center gap-2 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-sm px-3 py-2">
+              Simular compra (debug)
+            </button>
+            <button id="paywall-close" class="inline-flex items-center gap-2 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2">
+              Cerrar
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mt-3">Reemplaza el enlace del checkout por tu URL de Lemon Squeezy para el overlay real.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded notes (not executed) -->
+  <script type="text/plain" id="integration-notes">
+  Pagos (Lemon Squeezy):
+  - Agrega el script: <script src="https://cdn.lemonsqueezy.com/checkout.js" defer></script>
+  - Usa <a class="ls-open" data-ls-checkout="https://YOUR-STORE.lemonsqueezy.com/checkout/buy/PRODUCT">Comprar</a>
+  - El overlay abrirá el checkout. Escucha eventos globales si necesitas analytics.
+
+  Webhooks (ejemplo con Firebase Functions):
+  exports.lsWebhook = onRequest(async (req, res) => {
+    const signature = req.get('X-Signature');
+    const payload = req.rawBody.toString('utf8');
+    // Verifica la firma (usando tu secret) y parsea el evento.
+    // Caso: order_created / subscription_created / license_key_created
+    // Actualiza el plan del usuario en tu base de datos (e.g., Firestore) y emite eventos.
+    res.status(200).send('ok');
+  });
+
+  PWA/TWA:
+  - Añade manifest.json y service worker para offline/instalable.
+  - En Android, TWA empaqueta tu PWA como app nativa.
+  </script>
+
+  <script>
+    // -------------------------------
+    // State & Persistence
+    // -------------------------------
+    const STORAGE_KEY = 'lanificadocente_state_v1';
+
+    const defaultState = () => ({
+      user: null, // { email, name?, plan: 'Free'|'Pro'|'Equipo'|'Institucional' }
+      institutionDetails: {
+        logoUrl: '',
+        name: '',
+        faculty: '',
+        header: '',
+        footer: ''
+      },
+      syllabi: [],
+      methodologies: [],
+      lessonPlans: [],
+      evaluations: [],
+      scripts: [],
+      questionBank: [],
+      analytics: { events: [] },
+    });
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed };
+      } catch (e) {
+        console.warn('Failed to load state:', e);
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to save state:', e);
+      }
+      renderHeaderAndFooter();
+    }
+
+    function trackEvent(name, payload = {}) {
+      state.analytics.events.push({ name, payload, ts: Date.now() });
+      saveState();
+    }
+
+    function currentPlan() {
+      return state.user?.plan || 'Free';
+    }
+
+    function isProLike() {
+      const plan = currentPlan();
+      return plan === 'Pro' || plan === 'Equipo' || plan === 'Institucional';
+    }
+
+    // -------------------------------
+    // Router
+    // -------------------------------
+    const routes = [
+      { id: 'dashboard', label: 'Inicio' },
+      { id: 'syllabi', label: 'Sílabos' },
+      { id: 'methodologies', label: 'Metodologías' },
+      { id: 'lesson-plans', label: 'Plan de clase + BOA' },
+      { id: 'evaluations', label: 'Evaluaciones y Rúbricas' },
+      { id: 'scripts', label: 'Guiones & Videos' },
+      { id: 'games', label: 'Juegos' },
+      { id: 'pricing', label: 'Precios' },
+      { id: 'legal', label: 'Legales' },
+      { id: 'analytics', label: 'Analítica' },
+      { id: 'settings', label: 'Configuración' },
+      { id: 'auth', label: 'Usuarios' },
+    ];
+
+    function navTo(id) {
+      window.location.hash = '#' + id;
+    }
+
+    function getRoute() {
+      const h = window.location.hash.replace('#', '');
+      const exists = routes.some(r => r.id === h);
+      return exists ? h : 'dashboard';
+    }
+
+    window.addEventListener('hashchange', () => {
+      renderNav();
+      renderView();
+      trackEvent('page_view', { route: getRoute() });
+    });
+
+    // -------------------------------
+    // UI Helpers
+    // -------------------------------
+    function el(html) {
+      const template = document.createElement('template');
+      template.innerHTML = html.trim();
+      return template.content.firstElementChild;
+    }
+
+    function buttonPrimary(text, onClick, extra = '') {
+      const b = el(`<button class="rounded-md bg-brand-600 hover:bg-brand-700 text-white text-sm px-3 py-2 ${extra}">${text}</button>`);
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function buttonSecondary(text, onClick, extra = '') {
+      const b = el(`<button class="rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm px-3 py-2 ${extra}">${text}</button>`);
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function textInput({ value = '', placeholder = '', className = '', type = 'text' } = {}) {
+      const i = el(`<input type="${type}" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm ${className}" placeholder="${placeholder}" />`);
+      i.value = value || '';
+      return i;
+    }
+
+    function textarea({ value = '', placeholder = '', className = '' } = {}) {
+      const t = el(`<textarea class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm ${className}" placeholder="${placeholder}"></textarea>`);
+      t.value = value || '';
+      return t;
+    }
+
+    function select({ options = [], value = '', className = '' } = {}) {
+      const s = el(`<select class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm ${className}"></select>`);
+      for (const opt of options) {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        if (opt.value === value) o.selected = true;
+        s.appendChild(o);
+      }
+      return s;
+    }
+
+    function divider() {
+      return el('<hr class="my-6 border-slate-200" />');
+    }
+
+    function emptyState(text) {
+      return el(`<div class="text-sm text-slate-500 border border-dashed border-slate-300 rounded-md p-4">${text}</div>`);
+    }
+
+    function badge(text, colorClass = 'bg-slate-100 text-slate-700') {
+      return el(`<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${colorClass}">${text}</span>`);
+    }
+
+    // -------------------------------
+    // Header/Footer rendering
+    // -------------------------------
+    function renderHeaderAndFooter() {
+      const logo = document.getElementById('app-logo');
+      const line = document.getElementById('institution-line');
+      const footer = document.getElementById('footer-line');
+      const { logoUrl, name, faculty, header, footer: footerText } = state.institutionDetails || {};
+
+      if (logoUrl) {
+        logo.src = logoUrl;
+        logo.classList.remove('hidden');
+      } else {
+        logo.classList.add('hidden');
+      }
+      line.textContent = `Institución: ${name || 'N/A'} · Facultad/Depto: ${faculty || 'N/A'} · Encabezado: ${header || 'N/A'}`;
+      footer.textContent = `Pie de Página: ${footerText || 'N/A'}`;
+
+      const buyTop = document.getElementById('buy-pro-top');
+      buyTop.classList.toggle('hidden', isProLike());
+
+      const userPill = document.getElementById('user-pill');
+      userPill.innerHTML = '';
+      if (state.user) {
+        const pill = el(`<div class="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-sm">
+          <span class="text-slate-700">${state.user.email}</span>
+        </div>`);
+        userPill.appendChild(pill);
+        userPill.appendChild(badge(`Plan: ${state.user.plan}`, isProLike() ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'));
+      } else {
+        userPill.appendChild(badge('Invitado', 'bg-slate-100 text-slate-700'));
+      }
+    }
+
+    // -------------------------------
+    // Paywall helpers
+    // -------------------------------
+    function requirePro(actionName, onAllowed) {
+      if (isProLike()) {
+        onAllowed();
+        return;
+      }
+      trackEvent('paywall_shown', { feature: actionName });
+      openPaywall();
+    }
+
+    function openPaywall() {
+      document.body.classList.add('modal-open');
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywall() {
+      document.body.classList.remove('modal-open');
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    // -------------------------------
+    // Downloads
+    // -------------------------------
+    function downloadJSON(filename, data) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      trackEvent('export_json', { filename });
+    }
+
+    async function downloadDocx(filename, doc) {
+      try {
+        const blob = await window.docx.Packer.toBlob(doc);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        trackEvent('export_docx', { filename });
+      } catch (e) {
+        console.error('DOCX error', e);
+        alert('No se pudo generar DOCX.');
+      }
+    }
+
+    // -------------------------------
+    // DOCX helpers (letterhead)
+    // -------------------------------
+    function docxLetterheadParagraphs() {
+      const { header, name, faculty, footer } = state.institutionDetails || {};
+      const p = window.docx; // shortcut
+      const head = new p.Paragraph({
+        children: [ new p.TextRun({ text: header || 'Encabezado N/A', bold: true }) ]
+      });
+      const inst = new p.Paragraph({
+        children: [ new p.TextRun({ text: `${name || 'Institución N/A'} — ${faculty || 'Facultad N/A'}`, italics: true }) ]
+      });
+      const sep = new p.Paragraph({ children: [ new p.TextRun({ text: ' ' }) ] });
+      const foot = new p.Paragraph({ children: [ new p.TextRun({ text: footer || 'Pie de página N/A' }) ] });
+      return { head, inst, sep, foot };
+    }
+
+    function docxTitle(text) {
+      const p = window.docx;
+      return new p.Paragraph({
+        children: [ new p.TextRun({ text, bold: true, size: 28 }) ]
+      });
+    }
+
+    function docxTableFromRows(rows) {
+      const p = window.docx;
+      return new p.Table({
+        rows: rows.map(r => new p.TableRow({
+          children: r.map(cell => new p.TableCell({
+            children: [ new p.Paragraph(String(cell ?? '')) ]
+          }))
+        }))
+      });
+    }
+
+    // -------------------------------
+    // Dashboard
+    // -------------------------------
+    function renderDashboard(container) {
+      const wrap = el(`<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>`);
+
+      const card = (title, body, ctaLabel, route) => {
+        const cardEl = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="text-sm text-slate-500">${title}</div>
+          <div class="mt-2 text-slate-700 text-sm">${body}</div>
+          <div class="mt-3"></div>
+        </div>`);
+        const btn = buttonPrimary(ctaLabel, () => navTo(route));
+        cardEl.lastElementChild.appendChild(btn);
+        return cardEl;
+      };
+
+      wrap.appendChild(card('Sílabos', 'Estructura alineada a RA; exporta a DOCX y JSON.', 'Abrir', 'syllabi'));
+      wrap.appendChild(card('Metodologías', 'ABP/Retos/Aula invertida; borrador IA.', 'Abrir', 'methodologies'));
+      wrap.appendChild(card('Plan de clase + BOA', 'Actividades cronometradas con totales.', 'Abrir', 'lesson-plans'));
+      wrap.appendChild(card('Evaluaciones y Rúbricas', 'Ponderaciones, niveles; exportación.', 'Abrir', 'evaluations'));
+      wrap.appendChild(card('Guiones & Videos', 'Estructura editable + plantillas.', 'Abrir', 'scripts'));
+      wrap.appendChild(card('Juegos', 'Vista previa jugable y banco exportable.', 'Abrir', 'games'));
+      wrap.appendChild(card('Precios', 'Modelo por niveles: Gratis, Pro, Equipo, Institucional.', 'Ver planes', 'pricing'));
+      wrap.appendChild(card('Legales', 'Términos y Privacidad.', 'Revisar', 'legal'));
+      wrap.appendChild(card('Analítica', 'Embudo y acciones clave (simulado).', 'Ver', 'analytics'));
+      wrap.appendChild(card('Configuración', 'Membrete institucional para exportaciones.', 'Configurar', 'settings'));
+      wrap.appendChild(card('Usuarios', 'Autenticación simulada (localStorage).', 'Gestionar', 'auth'));
+
+      container.appendChild(wrap);
+    }
+
+    // -------------------------------
+    // Settings: letterhead
+    // -------------------------------
+    function renderSettings(container) {
+      const d = state.institutionDetails || {};
+      const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="text-sm text-slate-600">Membrete institucional para exportaciones</div>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>`);
+
+      const fLogo = textInput({ value: d.logoUrl, placeholder: 'URL del escudo/logo' });
+      const fName = textInput({ value: d.name, placeholder: 'Nombre de la institución' });
+      const fFaculty = textInput({ value: d.faculty, placeholder: 'Facultad/Departamento' });
+      const fHeader = textInput({ value: d.header, placeholder: 'Encabezado' });
+      const fFooter = textInput({ value: d.footer, placeholder: 'Pie de página' });
+
+      const grid = card.querySelector('div.grid');
+      grid.appendChild(wrapField('Escudo/Logo URL', fLogo));
+      grid.appendChild(wrapField('Institución', fName));
+      grid.appendChild(wrapField('Facultad/Departamento', fFaculty));
+      grid.appendChild(wrapField('Encabezado', fHeader));
+      grid.appendChild(wrapField('Pie de Página', fFooter));
+
+      const actions = el('<div class="mt-4 flex gap-2"></div>');
+      actions.appendChild(buttonPrimary('Guardar', () => {
+        state.institutionDetails = {
+          logoUrl: fLogo.value.trim(),
+          name: fName.value.trim(),
+          faculty: fFaculty.value.trim(),
+          header: fHeader.value.trim(),
+          footer: fFooter.value.trim(),
+        };
+        saveState();
+        alert('Guardado.');
+      }));
+      actions.appendChild(buttonSecondary('Limpiar', () => {
+        state.institutionDetails = { logoUrl: '', name: '', faculty: '', header: '', footer: '' };
+        saveState();
+        renderView();
+      }));
+
+      const preview = el('<div class="mt-6"></div>');
+      preview.appendChild(el('<div class="text-xs text-slate-500">Vista previa</div>'));
+      const pv = el(`<div class="mt-2 rounded-lg border border-slate-200 p-4 flex items-start gap-3">
+        <img src="${d.logoUrl || ''}" class="${d.logoUrl ? '' : 'hidden'} h-12 w-12 rounded object-cover ring-1 ring-slate-200"/>
+        <div class="text-sm">
+          <div>Escudo/Logo URL: ${d.logoUrl || 'N/A'}</div>
+          <div>Institución: ${d.name || 'N/A'}</div>
+          <div>Facultad/Departamento: ${d.faculty || 'N/A'}</div>
+          <div>Encabezado: ${d.header || 'N/A'}</div>
+          <div>Pie de Página: ${d.footer || 'N/A'}</div>
+        </div>
+      </div>`);
+      preview.appendChild(pv);
+
+      card.appendChild(actions);
+      card.appendChild(preview);
+      container.appendChild(card);
+    }
+
+    function wrapField(label, inputEl) {
+      const w = el(`<div><div class="text-xs text-slate-500 mb-1">${label}</div></div>`);
+      w.appendChild(inputEl);
+      return w;
+    }
+
+    // -------------------------------
+    // Auth (simulated)
+    // -------------------------------
+    function renderAuth(container) {
+      const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5 max-w-xl">
+        <div class="text-sm text-slate-600">Autenticación simulada (localStorage)</div>
+        <div class="mt-4"></div>
+      </div>`);
+
+      const holder = card.querySelector('div.mt-4');
+
+      if (!state.user) {
+        const email = textInput({ placeholder: 'Correo electrónico' });
+        const planSel = select({ options: [
+          { label: 'Gratis', value: 'Free' },
+          { label: 'Pro', value: 'Pro' },
+          { label: 'Equipo', value: 'Equipo' },
+          { label: 'Institucional', value: 'Institucional' },
+        ]});
+        const row = el('<div class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>');
+        row.appendChild(wrapField('Correo', email));
+        row.appendChild(wrapField('Plan (simulado)', planSel));
+        holder.appendChild(row);
+        holder.appendChild(el('<div class="mt-3"></div>'));
+        holder.appendChild(buttonPrimary('Iniciar sesión', () => {
+          if (!email.value.trim()) { alert('Correo requerido'); return; }
+          state.user = { email: email.value.trim(), plan: planSel.value };
+          saveState();
+          renderHeaderAndFooter();
+          renderView();
+        }));
+      } else {
+        holder.appendChild(el(`<div class="text-sm">Conectado como <span class="font-medium">${state.user.email}</span></div>`));
+        holder.appendChild(el('<div class="mt-2"></div>'));
+        holder.appendChild(buttonSecondary('Cerrar sesión', () => {
+          state.user = null;
+          saveState();
+          renderHeaderAndFooter();
+          renderView();
+        }));
+      }
+
+      container.appendChild(card);
+    }
+
+    // -------------------------------
+    // Syllabi
+    // -------------------------------
+    function renderSyllabi(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const right = el('<div class="flex items-center gap-2"></div>');
+
+      tools.appendChild(left);
+      tools.appendChild(right);
+
+      const addBtn = buttonPrimary('Nuevo Sílabos', () => {
+        const s = createEmptySyllabus();
+        state.syllabi.push(s);
+        saveState();
+        renderView();
+      });
+      left.appendChild(addBtn);
+
+      // Asistente IA (simulado) y Importar archivo
+      const aiBtn = buttonSecondary('Asistente IA (simulado)', () => requirePro('syllabi_ai', () => {
+        const p = prompt('Describe el curso o pega un temario para generar un sílabos (simulado):');
+        if (!p) return;
+        const s = simulateAISyllabus(p);
+        state.syllabi.push(s);
+        saveState();
+        renderView();
+      }));
+      right.appendChild(aiBtn);
+
+      const fileInput = el('<input type="file" accept=".json,.txt" class="hidden" />');
+      const importBtn = buttonSecondary('Importar archivo', () => fileInput.click());
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          let data;
+          try { data = JSON.parse(text); } catch { data = text; }
+          const s = importSyllabusFromData(data);
+          state.syllabi.push(s);
+          saveState();
+          renderView();
+          alert('Sílabos importado.');
+        } catch (e) {
+          console.error('Import error', e);
+          alert('No se pudo importar el archivo.');
+        } finally {
+          fileInput.value = '';
+        }
+      });
+      right.appendChild(importBtn);
+      tools.appendChild(fileInput);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+
+      if (state.syllabi.length === 0) list.appendChild(emptyState('No hay sílabos. Crea uno nuevo.'));
+
+      state.syllabi.forEach((syllabus, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">${syllabus.courseTitle || 'Curso sin título'}</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-2 text-xs text-slate-500">RA: ${syllabus.learningOutcomes.length} · Unidades: ${syllabus.units.length} · Eval: ${syllabus.evaluationPlan.length}</div>
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        </div>`);
+
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(buttonSecondary('Exportar JSON', () => downloadJSON(`silabo_${idx+1}.json`, syllabus)));
+        actions.appendChild(buttonPrimary('Exportar DOCX', () => requirePro('syllabi_docx', async () => {
+          const doc = docxFromSyllabus(syllabus);
+          await downloadDocx(`silabo_${idx+1}.docx`, doc);
+        })));
+
+        const grid = card.querySelector('div.grid');
+        // Col 1: Datos principales
+        const col1 = el('<div></div>');
+        const fTitle = textInput({ value: syllabus.courseTitle, placeholder: 'Título del curso' });
+        const fDesc = textarea({ value: syllabus.description, placeholder: 'Descripción / Sumilla', className: 'h-28' });
+        col1.appendChild(wrapField('Curso', fTitle));
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(wrapField('Descripción', fDesc));
+
+        // Col 2: RAs
+        const col2 = el('<div></div>');
+        const raList = el('<div class="space-y-2"></div>');
+        syllabus.learningOutcomes.forEach((ra, raIdx) => {
+          const row = el('<div class="rounded-md border border-slate-200 p-2"></div>');
+          const raCode = textInput({ value: ra.code, placeholder: 'Código RA' });
+          const raDesc = textInput({ value: ra.description, placeholder: 'Descripción RA' });
+          row.appendChild(wrapField('Código', raCode));
+          row.appendChild(el('<div class="mt-1"></div>'));
+          row.appendChild(wrapField('Descripción', raDesc));
+          const rowActions = el('<div class="mt-2 flex gap-2"></div>');
+          rowActions.appendChild(buttonSecondary('Eliminar', () => { syllabus.learningOutcomes.splice(raIdx, 1); saveState(); renderView(); }));
+          row.appendChild(rowActions);
+          raList.appendChild(row);
+          ra._cached = { raCode, raDesc };
+        });
+        const addRA = buttonSecondary('+ RA', () => {
+          syllabus.learningOutcomes.push({ id: crypto.randomUUID(), code: '', description: '' });
+          saveState(); renderView();
+        });
+        col2.appendChild(el('<div class="text-xs text-slate-500 mb-1">Resultados de Aprendizaje (RA)</div>'));
+        col2.appendChild(raList);
+        col2.appendChild(el('<div class="mt-2"></div>'));
+        col2.appendChild(addRA);
+
+        // Col 3: Unidades y evaluación
+        const col3 = el('<div></div>');
+        col3.appendChild(el('<div class="text-xs text-slate-500 mb-1">Unidades</div>'));
+        const unitList = el('<div class="space-y-2"></div>');
+        syllabus.units.forEach((u, uIdx) => {
+          const uCard = el('<div class="rounded-md border border-slate-200 p-2"></div>');
+          const uTitle = textInput({ value: u.title, placeholder: 'Título de la unidad' });
+          const topics = el('<div class="mt-2 space-y-2"></div>');
+          u.topics.forEach((t, tIdx) => {
+            const tRow = el('<div class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>');
+            const tName = textInput({ value: t.text, placeholder: 'Tema / actividad' });
+            const raSel = select({ options: syllabus.learningOutcomes.map(r => ({ label: r.code || 'RA', value: r.id })), value: t.raId || '' });
+            tRow.appendChild(wrapField('Tema', tName));
+            tRow.appendChild(wrapField('RA', raSel));
+            const tActions = el('<div class="flex gap-2 mt-1"></div>');
+            tActions.appendChild(buttonSecondary('Eliminar tema', () => { u.topics.splice(tIdx, 1); saveState(); renderView(); }));
+            topics.appendChild(tRow);
+            topics.appendChild(tActions);
+            t._cached = { tName, raSel };
+          });
+          const addTopic = buttonSecondary('+ Tema', () => { u.topics.push({ text: '', raId: '' }); saveState(); renderView(); });
+          const uActions = el('<div class="mt-2 flex gap-2"></div>');
+          uActions.appendChild(addTopic);
+          uActions.appendChild(buttonSecondary('Eliminar unidad', () => { syllabus.units.splice(uIdx, 1); saveState(); renderView(); }));
+          uCard.appendChild(wrapField('Unidad', uTitle));
+          uCard.appendChild(topics);
+          uCard.appendChild(uActions);
+          unitList.appendChild(uCard);
+          u._cached = { uTitle };
+        });
+        const addUnit = buttonSecondary('+ Unidad', () => { syllabus.units.push({ title: '', topics: [] }); saveState(); renderView(); });
+        col3.appendChild(unitList);
+        col3.appendChild(el('<div class="mt-2"></div>'));
+        col3.appendChild(addUnit);
+
+        // Evaluation plan
+        col3.appendChild(divider());
+        col3.appendChild(el('<div class="text-xs text-slate-500 mb-1">Evaluación (actividad/ponderación/RA)</div>'));
+        const evList = el('<div class="space-y-2"></div>');
+        syllabus.evaluationPlan.forEach((ev, evIdx) => {
+          const r = el('<div class="grid grid-cols-3 gap-2"></div>');
+          const act = textInput({ value: ev.activity, placeholder: 'Actividad' });
+          const weight = textInput({ value: String(ev.weight ?? ''), placeholder: '%', type: 'number' });
+          const raSel = select({ options: syllabus.learningOutcomes.map(r => ({ label: r.code || 'RA', value: r.id })), value: ev.raId || '' });
+          r.appendChild(act); r.appendChild(weight); r.appendChild(raSel);
+          const rActions = el('<div class="mt-1"></div>');
+          rActions.appendChild(buttonSecondary('Eliminar', () => { syllabus.evaluationPlan.splice(evIdx, 1); saveState(); renderView(); }));
+          evList.appendChild(r); evList.appendChild(rActions);
+          ev._cached = { act, weight, raSel };
+        });
+        const addEval = buttonSecondary('+ Evaluación', () => { syllabus.evaluationPlan.push({ activity: '', weight: 0, raId: '' }); saveState(); renderView(); });
+        col3.appendChild(evList);
+        col3.appendChild(el('<div class="mt-2"></div>'));
+        col3.appendChild(addEval);
+
+        grid.appendChild(col1);
+        grid.appendChild(col2);
+        grid.appendChild(col3);
+
+        list.appendChild(card);
+
+        // Persist on input changes (simple bind)
+        fTitle.addEventListener('input', () => { syllabus.courseTitle = fTitle.value; saveState(); });
+        fDesc.addEventListener('input', () => { syllabus.description = fDesc.value; saveState(); });
+        syllabus.learningOutcomes.forEach((ra) => {
+          ra._cached.raCode.addEventListener('input', () => { ra.code = ra._cached.raCode.value; saveState(); });
+          ra._cached.raDesc.addEventListener('input', () => { ra.description = ra._cached.raDesc.value; saveState(); });
+        });
+        syllabus.units.forEach((u) => {
+          u._cached.uTitle.addEventListener('input', () => { u.title = u._cached.uTitle.value; saveState(); });
+          u.topics.forEach((t) => {
+            t._cached.tName.addEventListener('input', () => { t.text = t._cached.tName.value; saveState(); });
+            t._cached.raSel.addEventListener('change', () => { t.raId = t._cached.raSel.value; saveState(); });
+          });
+        });
+        syllabus.evaluationPlan.forEach((ev) => {
+          ev._cached.act.addEventListener('input', () => { ev.activity = ev._cached.act.value; saveState(); });
+          ev._cached.weight.addEventListener('input', () => { ev.weight = Number(ev._cached.weight.value || 0); saveState(); });
+          ev._cached.raSel.addEventListener('change', () => { ev.raId = ev._cached.raSel.value; saveState(); });
+        });
+      });
+
+      container.appendChild(tools);
+      container.appendChild(list);
+    }
+
+    function createEmptySyllabus() {
+      return {
+        id: crypto.randomUUID(),
+        courseTitle: '',
+        description: '',
+        learningOutcomes: [], // {id, code, description}
+        units: [], // {title, topics: [{text, raId}]}
+        evaluationPlan: [] // {activity, weight, raId}
+      };
+    }
+
+    function docxFromSyllabus(s) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      const raRows = [[ 'Código', 'Descripción' ], ...s.learningOutcomes.map(ra => [ ra.code, ra.description ])];
+      const unitRows = [[ 'Unidad', 'Tema', 'RA' ]];
+      for (const u of s.units) {
+        for (const t of u.topics) {
+          const ra = s.learningOutcomes.find(x => x.id === t.raId);
+          unitRows.push([ u.title, t.text, ra?.code || '' ]);
+        }
+      }
+      const evalRows = [[ 'Actividad', 'Peso %', 'RA' ], ...s.evaluationPlan.map(e => [ e.activity, String(e.weight || 0), (s.learningOutcomes.find(x => x.id === e.raId)?.code || '') ])];
+
+      return new p.Document({
+        sections: [{
+          children: [
+            head, inst, sep,
+            docxTitle('Sílabos'),
+            new p.Paragraph({ children: [ new p.TextRun({ text: s.courseTitle || 'Curso sin título' }) ] }),
+            new p.Paragraph({ children: [ new p.TextRun({ text: s.description || '' }) ] }),
+            new p.Paragraph({ children: [ new p.TextRun({ text: 'Resultados de aprendizaje', bold: true }) ] }),
+            docxTableFromRows(raRows),
+            new p.Paragraph({ children: [ new p.TextRun({ text: 'Unidades y temas', bold: true }) ] }),
+            docxTableFromRows(unitRows),
+            new p.Paragraph({ children: [ new p.TextRun({ text: 'Plan de evaluación', bold: true }) ] }),
+            docxTableFromRows(evalRows),
+            sep, foot
+          ]
+        }]
+      });
+    }
+
+    // IA y carga de archivos (simulados) para sílabos
+    function simulateAISyllabus(promptText) {
+      const s = createEmptySyllabus();
+      const titleFromPrompt = (promptText || '').split('\n')[0].slice(0, 80).trim();
+      s.courseTitle = titleFromPrompt || 'Curso generado (IA simulada)';
+      s.description = 'Borrador generado a partir del prompt (simulado).\n\n' + (promptText || '');
+
+      const ra1 = { id: crypto.randomUUID(), code: 'RA1', description: 'Comprende conceptos fundamentales del curso.' };
+      const ra2 = { id: crypto.randomUUID(), code: 'RA2', description: 'Aplica los conceptos en situaciones prácticas.' };
+      const ra3 = { id: crypto.randomUUID(), code: 'RA3', description: 'Diseña y comunica soluciones a problemas reales.' };
+      s.learningOutcomes = [ra1, ra2, ra3];
+
+      s.units = [
+        { title: 'Unidad 1: Fundamentos', topics: [ { text: 'Definiciones clave', raId: ra1.id }, { text: 'Contexto y alcance', raId: ra1.id } ] },
+        { title: 'Unidad 2: Aplicación', topics: [ { text: 'Estudios de caso', raId: ra2.id }, { text: 'Laboratorio guiado', raId: ra2.id } ] },
+        { title: 'Unidad 3: Proyecto', topics: [ { text: 'Propuesta de solución', raId: ra3.id }, { text: 'Presentación final', raId: ra3.id } ] },
+      ];
+
+      s.evaluationPlan = [
+        { activity: 'Quices', weight: 20, raId: ra1.id },
+        { activity: 'Proyecto', weight: 40, raId: ra2.id },
+        { activity: 'Examen final', weight: 40, raId: ra3.id },
+      ];
+
+      return s;
+    }
+
+    function importSyllabusFromData(data) {
+      // Acepta JSON compatible o texto libre (simulado)
+      const s = createEmptySyllabus();
+      if (!data) return s;
+      if (typeof data === 'string') {
+        s.courseTitle = (data.split('\n')[0] || 'Curso importado').slice(0, 80);
+        s.description = data.slice(0, 2000);
+        // Genera RAs mínimos
+        const raA = { id: crypto.randomUUID(), code: 'RA1', description: 'Identifica ideas principales del material importado.' };
+        const raB = { id: crypto.randomUUID(), code: 'RA2', description: 'Relaciona conceptos con aplicaciones básicas.' };
+        s.learningOutcomes = [raA, raB];
+        s.units = [ { title: 'Unidad importada', topics: [ { text: 'Temas detectados (simulado)', raId: raA.id } ] } ];
+        s.evaluationPlan = [ { activity: 'Reporte breve', weight: 30, raId: raA.id }, { activity: 'Actividad práctica', weight: 70, raId: raB.id } ];
+        return s;
+      }
+
+      // Objeto JSON: mapeo flexible de campos comunes
+      s.courseTitle = data.courseTitle || data.title || 'Curso importado';
+      s.description = data.description || data.summary || '';
+
+      const rasRaw = Array.isArray(data.learningOutcomes) ? data.learningOutcomes : (Array.isArray(data.RA) ? data.RA : (Array.isArray(data.outcomes) ? data.outcomes : []));
+      s.learningOutcomes = rasRaw.map((ra, i) => {
+        if (typeof ra === 'string') return { id: crypto.randomUUID(), code: 'RA' + (i+1), description: ra };
+        return { id: ra.id || crypto.randomUUID(), code: ra.code || ('RA' + (i+1)), description: ra.description || ra.desc || '' };
+      });
+      if (s.learningOutcomes.length === 0) {
+        s.learningOutcomes = [ { id: crypto.randomUUID(), code: 'RA1', description: '' } ];
+      }
+
+      const raIdByIndex = (idx) => (s.learningOutcomes[idx]?.id || s.learningOutcomes[0].id);
+
+      const unitsRaw = Array.isArray(data.units) ? data.units : (Array.isArray(data.modules) ? data.modules : []);
+      s.units = unitsRaw.map((u) => {
+        const title = u.title || u.name || 'Unidad';
+        const topicsRaw = Array.isArray(u.topics) ? u.topics : (Array.isArray(u.items) ? u.items : []);
+        const topics = topicsRaw.map((t, idx) => {
+          if (typeof t === 'string') return { text: t, raId: raIdByIndex(idx % s.learningOutcomes.length) };
+          return { text: t.text || t.topic || '', raId: t.raId || raIdByIndex(idx % s.learningOutcomes.length) };
+        });
+        return { title, topics };
+      });
+
+      const evalRaw = Array.isArray(data.evaluationPlan) ? data.evaluationPlan : (Array.isArray(data.assessment) ? data.assessment : []);
+      s.evaluationPlan = evalRaw.map((e, idx) => {
+        if (typeof e === 'string') return { activity: e, weight: 0, raId: raIdByIndex(idx % s.learningOutcomes.length) };
+        return { activity: e.activity || e.name || '', weight: Number(e.weight || 0), raId: e.raId || raIdByIndex(idx % s.learningOutcomes.length) };
+      });
+
+      return s;
+    }
+
+    // -------------------------------
+    // Methodologies (ABP/Retos/Aula invertida)
+    // -------------------------------
+    function renderMethodologies(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const addBtn = buttonPrimary('Nueva Metodología', () => {
+        state.methodologies.push(createEmptyMethodology());
+        saveState(); renderView();
+      });
+      left.appendChild(addBtn);
+      tools.appendChild(left);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+      if (state.methodologies.length === 0) list.appendChild(emptyState('No hay metodologías. Crea una nueva.'));
+
+      state.methodologies.forEach((m, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">${m.title || 'Metodología sin título'} (${m.type})</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>`);
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(buttonSecondary('Exportar JSON', () => downloadJSON(`metodologia_${idx+1}.json`, m)));
+        actions.appendChild(buttonPrimary('Exportar DOCX', () => requirePro('methodologies_docx', async () => {
+          const doc = docxFromMethodology(m);
+          await downloadDocx(`metodologia_${idx+1}.docx`, doc);
+        })));
+        actions.appendChild(buttonSecondary('Eliminar', () => { state.methodologies.splice(idx, 1); saveState(); renderView(); }));
+
+        const grid = card.querySelector('div.grid');
+        const col1 = el('<div></div>');
+        const fTitle = textInput({ value: m.title, placeholder: 'Título / contexto' });
+        const fType = select({ options: [
+          { label: 'ABP (Problemas)', value: 'ABP' },
+          { label: 'Retos', value: 'Retos' },
+          { label: 'Aula invertida', value: 'Aula invertida' },
+        ], value: m.type });
+        const fPrompt = textarea({ value: m.aiPrompt, placeholder: 'Prompt para borrador IA (simulado)', className: 'h-24' });
+        const genBtn = buttonSecondary('Borrador IA (simulado)', () => requirePro('methodologies_ai', () => {
+          m.content = simulateAIDraftMethodology(m.type, fTitle.value, fPrompt.value);
+          saveState(); renderView();
+        }));
+        col1.appendChild(wrapField('Título', fTitle));
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(wrapField('Tipo', fType));
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(wrapField('Prompt IA', fPrompt));
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(genBtn);
+
+        const col2 = el('<div></div>');
+        const fContent = textarea({ value: m.content, placeholder: 'Descripción / pasos / roles / recursos', className: 'h-56' });
+        col2.appendChild(wrapField('Contenido', fContent));
+
+        const col3 = el('<div></div>');
+        const fResources = textarea({ value: m.resources, placeholder: 'Recursos y materiales', className: 'h-56' });
+        col3.appendChild(wrapField('Recursos', fResources));
+
+        grid.appendChild(col1); grid.appendChild(col2); grid.appendChild(col3);
+
+        list.appendChild(card);
+
+        fTitle.addEventListener('input', () => { m.title = fTitle.value; saveState(); });
+        fType.addEventListener('change', () => { m.type = fType.value; saveState(); });
+        fPrompt.addEventListener('input', () => { m.aiPrompt = fPrompt.value; saveState(); });
+        fContent.addEventListener('input', () => { m.content = fContent.value; saveState(); });
+        fResources.addEventListener('input', () => { m.resources = fResources.value; saveState(); });
+      });
+
+      container.appendChild(tools);
+      container.appendChild(list);
+    }
+
+    function createEmptyMethodology() {
+      return { id: crypto.randomUUID(), type: 'ABP', title: '', aiPrompt: '', content: '', resources: '' };
+    }
+
+    function simulateAIDraftMethodology(type, title, prompt) {
+      const base = title || 'Curso/tema';
+      const lines = [
+        `Estrategia: ${type}.`,
+        `Contexto: ${base}.`,
+        'Objetivos: promover pensamiento crítico, colaboración y autonomía.',
+        'Pasos:',
+        type === 'ABP' ? '- Presentación del problema realista y ambiguo.' :
+        type === 'Retos' ? '- Definición del reto con criterios claros de éxito.' : '- Asignación de microlecciones para revisión previa (videos, lecturas).',
+        '- Trabajo en equipos con roles definidos y evidencias.',
+        '- Retroalimentación entre pares y del docente.',
+        'Recursos: pizarra colaborativa, rúbricas, material audiovisual.'
+      ];
+      if (prompt) lines.push('Notas del prompt: ' + prompt);
+      return lines.join('\n');
+    }
+
+    function docxFromMethodology(m) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      return new p.Document({ sections: [{ children: [
+        head, inst, sep,
+        docxTitle(`Metodología — ${m.type}`),
+        new p.Paragraph({ children: [ new p.TextRun({ text: m.title || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Contenido', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: m.content || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Recursos', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: m.resources || '' }) ] }),
+        sep, foot
+      ]}]});
+    }
+
+    // -------------------------------
+    // Lesson Plans + BOA
+    // -------------------------------
+    function renderLessonPlans(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const addBtn = buttonPrimary('Nuevo Plan', () => { state.lessonPlans.push(createEmptyLessonPlan()); saveState(); renderView(); });
+      left.appendChild(addBtn);
+      tools.appendChild(left);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+      if (state.lessonPlans.length === 0) list.appendChild(emptyState('No hay planes. Crea uno nuevo.'));
+
+      state.lessonPlans.forEach((lp, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">${lp.title || 'Plan sin título'}</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-4 gap-4"></div>
+        </div>`);
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(badge(totalMinutes(lp) + ' min', 'bg-sky-100 text-sky-700'));
+        actions.appendChild(buttonSecondary('Exportar JSON', () => downloadJSON(`plan_${idx+1}.json`, lp)));
+        actions.appendChild(buttonPrimary('Exportar DOCX', () => requirePro('lessonplan_docx', async () => {
+          const doc = docxFromLessonPlan(lp);
+          await downloadDocx(`plan_${idx+1}.docx`, doc);
+        })));
+
+        const grid = card.querySelector('div.grid');
+        const leftCol = el('<div class="lg:col-span-1"></div>');
+        const fTitle = textInput({ value: lp.title, placeholder: 'Título de la sesión' });
+        const fDate = textInput({ value: lp.date, placeholder: 'Fecha (YYYY-MM-DD)', type: 'date' });
+        const fObj = textarea({ value: lp.objectives, placeholder: 'Objetivos de aprendizaje', className: 'h-24' });
+        leftCol.appendChild(wrapField('Título', fTitle));
+        leftCol.appendChild(el('<div class="mt-2"></div>'));
+        leftCol.appendChild(wrapField('Fecha', fDate));
+        leftCol.appendChild(el('<div class="mt-2"></div>'));
+        leftCol.appendChild(wrapField('Objetivos', fObj));
+
+        const colBefore = renderBOAColumn(lp, 'before');
+        const colDuring = renderBOAColumn(lp, 'during');
+        const colAfter = renderBOAColumn(lp, 'after');
+
+        grid.appendChild(leftCol);
+        grid.appendChild(colBefore);
+        grid.appendChild(colDuring);
+        grid.appendChild(colAfter);
+
+        list.appendChild(card);
+
+        fTitle.addEventListener('input', () => { lp.title = fTitle.value; saveState(); });
+        fDate.addEventListener('input', () => { lp.date = fDate.value; saveState(); });
+        fObj.addEventListener('input', () => { lp.objectives = fObj.value; saveState(); });
+      });
+
+      container.appendChild(tools);
+      container.appendChild(list);
+    }
+
+    function createEmptyLessonPlan() {
+      return {
+        id: crypto.randomUUID(), title: '', date: '', objectives: '',
+        before: [], during: [], after: [] // each: { name, minutes }
+      };
+    }
+
+    function renderBOAColumn(lp, key) {
+      const titleMap = { before: 'Antes (activación)', during: 'Durante (desarrollo)', after: 'Después (cierre)' };
+      const arr = lp[key];
+      const col = el('<div></div>');
+      col.appendChild(el(`<div class="text-xs text-slate-500 mb-1">${titleMap[key]}</div>`));
+      const list = el('<div class="space-y-2"></div>');
+      arr.forEach((a, idx) => {
+        const row = el('<div class="rounded-md border border-slate-200 p-2"></div>');
+        const r1 = el('<div class="grid grid-cols-3 gap-2"></div>');
+        const fName = textInput({ value: a.name, placeholder: 'Actividad' });
+        const fMin = textInput({ value: String(a.minutes ?? ''), placeholder: 'Minutos', type: 'number' });
+        r1.appendChild(fName); r1.appendChild(fMin);
+        const del = buttonSecondary('Eliminar', () => { arr.splice(idx, 1); saveState(); renderView(); });
+        r1.appendChild(del);
+        row.appendChild(r1);
+        list.appendChild(row);
+        a._cached = { fName, fMin };
+      });
+      const add = buttonSecondary('+ Actividad', () => { arr.push({ name: '', minutes: 0 }); saveState(); renderView(); });
+      col.appendChild(list);
+      col.appendChild(el('<div class="mt-2"></div>'));
+      col.appendChild(add);
+      // bind
+      arr.forEach(a => {
+        a._cached.fName.addEventListener('input', () => { a.name = a._cached.fName.value; saveState(); });
+        a._cached.fMin.addEventListener('input', () => { a.minutes = Number(a._cached.fMin.value || 0); saveState(); });
+      });
+      return col;
+    }
+
+    function totalMinutes(lp) {
+      const sum = (xs) => xs.reduce((a,b) => a + Number(b.minutes || 0), 0);
+      return sum(lp.before) + sum(lp.during) + sum(lp.after);
+    }
+
+    function docxFromLessonPlan(lp) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      const boaRows = [[ 'Fase', 'Actividad', 'Min' ]];
+      for (const [phase, items] of [['Antes', lp.before], ['Durante', lp.during], ['Después', lp.after]]) {
+        for (const it of items) boaRows.push([ phase, it.name, String(it.minutes || 0) ]);
+      }
+      return new p.Document({ sections: [{ children: [
+        head, inst, sep,
+        docxTitle('Plan de Clase + BOA'),
+        new p.Paragraph({ children: [ new p.TextRun({ text: lp.title || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Fecha: ' + (lp.date || '') }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Objetivos', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: lp.objectives || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: `Total: ${totalMinutes(lp)} min` }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Actividades', bold: true }) ] }),
+        docxTableFromRows(boaRows),
+        sep, foot
+      ]}]});
+    }
+
+    // -------------------------------
+    // Evaluations & Rubrics
+    // -------------------------------
+    function renderEvaluations(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const addBtn = buttonPrimary('Nueva Evaluación', () => { state.evaluations.push(createEmptyEvaluation()); saveState(); renderView(); });
+      left.appendChild(addBtn);
+      tools.appendChild(left);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+      if (state.evaluations.length === 0) list.appendChild(emptyState('No hay evaluaciones. Crea una nueva.'));
+
+      state.evaluations.forEach((ev, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">${ev.name || 'Evaluación sin título'}</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-2 text-xs text-slate-500">Peso total: ${totalWeight(ev)}%</div>
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </div>`);
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(buttonSecondary('Exportar JSON', () => downloadJSON(`evaluacion_${idx+1}.json`, ev)));
+        actions.appendChild(buttonPrimary('Exportar DOCX', () => requirePro('evaluations_docx', async () => {
+          const doc = docxFromEvaluation(ev);
+          await downloadDocx(`evaluacion_${idx+1}.docx`, doc);
+        })));
+        actions.appendChild(buttonSecondary('Eliminar', () => { state.evaluations.splice(idx, 1); saveState(); renderView(); }));
+
+        const grid = card.querySelector('div.grid');
+        const col1 = el('<div></div>');
+        const fName = textInput({ value: ev.name, placeholder: 'Nombre' });
+        const fDesc = textarea({ value: ev.description, placeholder: 'Descripción', className: 'h-24' });
+        const itemList = el('<div class="mt-2 space-y-2"></div>');
+        ev.items.forEach((it, itIdx) => {
+          const row = el('<div class="grid grid-cols-12 gap-2 items-center"></div>');
+          const fItem = textInput({ value: it.name, placeholder: 'Criterio/ítem', className: 'col-span-7' });
+          const fWeight = textInput({ value: String(it.weight ?? ''), placeholder: '%', type: 'number', className: 'col-span-3' });
+          const del = buttonSecondary('Eliminar', () => { ev.items.splice(itIdx, 1); saveState(); renderView(); });
+          row.appendChild(fItem); row.appendChild(fWeight); row.appendChild(del);
+          itemList.appendChild(row);
+          it._cached = { fItem, fWeight };
+        });
+        const addItem = buttonSecondary('+ Ítem', () => { ev.items.push({ name: '', weight: 0 }); saveState(); renderView(); });
+        col1.appendChild(wrapField('Nombre', fName));
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(wrapField('Descripción', fDesc));
+        col1.appendChild(itemList);
+        col1.appendChild(el('<div class="mt-2"></div>'));
+        col1.appendChild(addItem);
+
+        const col2 = el('<div></div>');
+        const rubList = el('<div class="space-y-2"></div>');
+        ev.rubric.forEach((cr, crIdx) => {
+          const r = el('<div class="rounded-md border border-slate-200 p-2"></div>');
+          const fCrit = textInput({ value: cr.criterion, placeholder: 'Criterio' });
+          const levels = el('<div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2"></div>');
+          cr.levels.forEach((lv, lvIdx) => {
+            const lvWrap = el('<div class="rounded border border-slate-200 p-2"></div>');
+            const fName = textInput({ value: lv.name, placeholder: 'Nivel (Ej. Excelente)' });
+            const fDesc = textarea({ value: lv.desc, placeholder: 'Descriptor', className: 'h-20' });
+            const delLv = buttonSecondary('Eliminar nivel', () => { cr.levels.splice(lvIdx, 1); saveState(); renderView(); });
+            lvWrap.appendChild(wrapField('Nombre', fName));
+            lvWrap.appendChild(wrapField('Descriptor', fDesc));
+            lvWrap.appendChild(el('<div class="mt-1"></div>'));
+            lvWrap.appendChild(delLv);
+            levels.appendChild(lvWrap);
+            lv._cached = { fName, fDesc };
+          });
+          const addLv = buttonSecondary('+ Nivel', () => { cr.levels.push({ name: '', desc: '' }); saveState(); renderView(); });
+          const delCrit = buttonSecondary('Eliminar criterio', () => { ev.rubric.splice(crIdx, 1); saveState(); renderView(); });
+          r.appendChild(wrapField('Criterio', fCrit));
+          r.appendChild(levels);
+          r.appendChild(el('<div class="mt-2 flex gap-2"></div>'));
+          r.lastElementChild.appendChild(addLv);
+          r.lastElementChild.appendChild(delCrit);
+          rubList.appendChild(r);
+          cr._cached = { fCrit };
+        });
+        const addCrit = buttonSecondary('+ Criterio', () => { ev.rubric.push({ criterion: '', levels: defaultRubricLevels() }); saveState(); renderView(); });
+        col2.appendChild(el('<div class="text-xs text-slate-500 mb-1">Rúbrica</div>'));
+        col2.appendChild(rubList);
+        col2.appendChild(el('<div class="mt-2"></div>'));
+        col2.appendChild(addCrit);
+
+        grid.appendChild(col1); grid.appendChild(col2);
+        list.appendChild(card);
+
+        fName.addEventListener('input', () => { ev.name = fName.value; saveState(); });
+        fDesc.addEventListener('input', () => { ev.description = fDesc.value; saveState(); });
+        ev.items.forEach(it => {
+          it._cached.fItem.addEventListener('input', () => { it.name = it._cached.fItem.value; saveState(); });
+          it._cached.fWeight.addEventListener('input', () => { it.weight = Number(it._cached.fWeight.value || 0); saveState(); renderView(); });
+        });
+        ev.rubric.forEach(cr => {
+          cr._cached.fCrit.addEventListener('input', () => { cr.criterion = cr._cached.fCrit.value; saveState(); });
+          cr.levels.forEach(lv => {
+            lv._cached.fName.addEventListener('input', () => { lv.name = lv._cached.fName.value; saveState(); });
+            lv._cached.fDesc.addEventListener('input', () => { lv.desc = lv._cached.fDesc.value; saveState(); });
+          });
+        });
+      });
+
+      container.appendChild(tools);
+      container.appendChild(list);
+    }
+
+    function createEmptyEvaluation() {
+      return { id: crypto.randomUUID(), name: '', description: '', items: [], rubric: [] };
+    }
+
+    function totalWeight(ev) {
+      return ev.items.reduce((a,b) => a + Number(b.weight || 0), 0);
+    }
+
+    function defaultRubricLevels() {
+      return [
+        { name: 'Excelente', desc: '' },
+        { name: 'Bueno', desc: '' },
+        { name: 'Satisfactorio', desc: '' },
+        { name: 'Insuficiente', desc: '' },
+      ];
+    }
+
+    function docxFromEvaluation(ev) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      const itemsRows = [[ 'Ítem', 'Peso %' ], ...ev.items.map(i => [ i.name, String(i.weight || 0) ])];
+      const rubRows = [[ 'Criterio', 'Nivel', 'Descriptor' ]];
+      for (const cr of ev.rubric) for (const lv of cr.levels) rubRows.push([ cr.criterion, lv.name, lv.desc ]);
+      return new p.Document({ sections: [{ children: [
+        head, inst, sep,
+        docxTitle('Evaluaciones y Rúbricas'),
+        new p.Paragraph({ children: [ new p.TextRun({ text: ev.name || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: ev.description || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Ponderaciones', bold: true }) ] }),
+        docxTableFromRows(itemsRows),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Rúbrica', bold: true }) ] }),
+        docxTableFromRows(rubRows),
+        sep, foot
+      ]}]});
+    }
+
+    // -------------------------------
+    // Scripts & Videos
+    // -------------------------------
+    function renderScripts(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const addBtn = buttonPrimary('Nuevo Guion', () => { state.scripts.push(createEmptyScript()); saveState(); renderView(); });
+      left.appendChild(addBtn);
+      tools.appendChild(left);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+      if (state.scripts.length === 0) list.appendChild(emptyState('No hay guiones. Crea uno nuevo.'));
+
+      state.scripts.forEach((sc, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">${sc.title || 'Guion sin título'}</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </div>`);
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(buttonSecondary('Plantilla', () => { applyScriptTemplate(sc); saveState(); renderView(); }));
+        actions.appendChild(buttonSecondary('Exportar JSON', () => downloadJSON(`guion_${idx+1}.json`, sc)));
+        actions.appendChild(buttonPrimary('Exportar DOCX', () => requirePro('scripts_docx', async () => {
+          const doc = docxFromScript(sc);
+          await downloadDocx(`guion_${idx+1}.docx`, doc);
+        })));
+        actions.appendChild(buttonSecondary('Eliminar', () => { state.scripts.splice(idx, 1); saveState(); renderView(); }));
+
+        const grid = card.querySelector('div.grid');
+        const col1 = el('<div></div>');
+        const fTitle = textInput({ value: sc.title, placeholder: 'Título del recurso' });
+        const fHook = textarea({ value: sc.hook, placeholder: 'Hook / Apertura', className: 'h-20' });
+        const fObjectives = textarea({ value: sc.objectives, placeholder: 'Objetivos', className: 'h-20' });
+        const fContent = textarea({ value: sc.content, placeholder: 'Contenido clave / guion', className: 'h-40' });
+        const fActivities = textarea({ value: sc.activities, placeholder: 'Actividades sugeridas', className: 'h-24' });
+        const fAssessment = textarea({ value: sc.assessment, placeholder: 'Estrategia de evaluación', className: 'h-20' });
+        col1.appendChild(wrapField('Título', fTitle));
+        col1.appendChild(wrapField('Hook', fHook));
+        col1.appendChild(wrapField('Objetivos', fObjectives));
+        col1.appendChild(wrapField('Contenido', fContent));
+        col1.appendChild(wrapField('Actividades', fActivities));
+        col1.appendChild(wrapField('Evaluación', fAssessment));
+
+        const col2 = el('<div></div>');
+        col2.appendChild(el('<div class="text-xs text-slate-500 mb-1">Video (timeline)</div>'));
+        const segList = el('<div class="space-y-2"></div>');
+        sc.videoSegments.forEach((seg, segIdx) => {
+          const row = el('<div class="grid grid-cols-6 gap-2 items-end"></div>');
+          const fSegTitle = textInput({ value: seg.title, placeholder: 'Segmento', className: 'col-span-3' });
+          const fStart = textInput({ value: String(seg.start ?? ''), placeholder: 'Inicio (min)', type: 'number', className: 'col-span-1' });
+          const fEnd = textInput({ value: String(seg.end ?? ''), placeholder: 'Fin (min)', type: 'number', className: 'col-span-1' });
+          const del = buttonSecondary('Eliminar', () => { sc.videoSegments.splice(segIdx, 1); saveState(); renderView(); });
+          row.appendChild(fSegTitle); row.appendChild(fStart); row.appendChild(fEnd); row.appendChild(del);
+          segList.appendChild(row);
+          seg._cached = { fSegTitle, fStart, fEnd };
+        });
+        const addSeg = buttonSecondary('+ Segmento', () => { sc.videoSegments.push({ title: '', start: 0, end: 0 }); saveState(); renderView(); });
+        col2.appendChild(segList);
+        col2.appendChild(el('<div class="mt-2"></div>'));
+        col2.appendChild(addSeg);
+
+        grid.appendChild(col1); grid.appendChild(col2);
+        list.appendChild(card);
+
+        fTitle.addEventListener('input', () => { sc.title = fTitle.value; saveState(); });
+        fHook.addEventListener('input', () => { sc.hook = fHook.value; saveState(); });
+        fObjectives.addEventListener('input', () => { sc.objectives = fObjectives.value; saveState(); });
+        fContent.addEventListener('input', () => { sc.content = fContent.value; saveState(); });
+        fActivities.addEventListener('input', () => { sc.activities = fActivities.value; saveState(); });
+        fAssessment.addEventListener('input', () => { sc.assessment = fAssessment.value; saveState(); });
+        sc.videoSegments.forEach(seg => {
+          seg._cached.fSegTitle.addEventListener('input', () => { seg.title = seg._cached.fSegTitle.value; saveState(); });
+          seg._cached.fStart.addEventListener('input', () => { seg.start = Number(seg._cached.fStart.value || 0); saveState(); });
+          seg._cached.fEnd.addEventListener('input', () => { seg.end = Number(seg._cached.fEnd.value || 0); saveState(); });
+        });
+      });
+
+      container.appendChild(tools);
+      container.appendChild(list);
+    }
+
+    function createEmptyScript() {
+      return { id: crypto.randomUUID(), title: '', hook: '', objectives: '', content: '', activities: '', assessment: '', videoSegments: [] };
+    }
+
+    function applyScriptTemplate(sc) {
+      sc.hook = 'Pregunta detonante o anécdota para captar atención.';
+      sc.objectives = '1) Comprender el concepto X. 2) Aplicar Y en un caso práctico.';
+      sc.content = 'Definiciones clave, ejemplos y contraejemplos. Explicación paso a paso.';
+      sc.activities = 'Discusión guiada, ejercicio en parejas, mini reto.';
+      sc.assessment = 'Lista de cotejo + rúbrica breve.';
+      sc.videoSegments = [
+        { title: 'Intro', start: 0, end: 2 },
+        { title: 'Concepto', start: 2, end: 8 },
+        { title: 'Ejemplo', start: 8, end: 12 },
+        { title: 'Cierre', start: 12, end: 15 },
+      ];
+    }
+
+    function docxFromScript(sc) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      const segRows = [[ 'Segmento', 'Inicio', 'Fin' ], ...sc.videoSegments.map(s => [ s.title, String(s.start), String(s.end) ])];
+      return new p.Document({ sections: [{ children: [
+        head, inst, sep,
+        docxTitle('Guion & Video educativo'),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.title || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Hook', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.hook || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Objetivos', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.objectives || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Contenido', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.content || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Actividades', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.activities || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Evaluación', bold: true }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: sc.assessment || '' }) ] }),
+        new p.Paragraph({ children: [ new p.TextRun({ text: 'Video', bold: true }) ] }),
+        docxTableFromRows(segRows),
+        sep, foot
+      ]}]});
+    }
+
+    // -------------------------------
+    // Games (question bank + playable preview)
+    // -------------------------------
+    function renderGames(container) {
+      const tools = el('<div class="flex items-center justify-between gap-3"></div>');
+      const left = el('<div class="flex items-center gap-2"></div>');
+      const addBtn = buttonPrimary('Nueva Pregunta', () => { state.questionBank.push(createEmptyQuestion()); saveState(); renderView(); });
+      left.appendChild(addBtn);
+      tools.appendChild(left);
+
+      const right = el('<div class="flex items-center gap-2"></div>');
+      right.appendChild(buttonSecondary('Exportar banco JSON', () => downloadJSON('banco_preguntas.json', state.questionBank)));
+      right.appendChild(buttonPrimary('Exportar banco DOCX', () => requirePro('games_docx', async () => {
+        const doc = docxFromQuestionBank(state.questionBank);
+        await downloadDocx('banco_preguntas.docx', doc);
+      })));
+      tools.appendChild(right);
+
+      const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
+      if (state.questionBank.length === 0) list.appendChild(emptyState('No hay preguntas. Crea una nueva.'));
+
+      state.questionBank.forEach((q, idx) => {
+        const card = el(`<div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-medium text-slate-700">Pregunta ${idx + 1}</div>
+            <div class="flex items-center gap-2"></div>
+          </div>
+          <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>`);
+        const actions = card.querySelector('.flex.items-center.gap-2');
+        actions.appendChild(buttonSecondary('Eliminar', () => { state.questionBank.splice(idx, 1); saveState(); renderView(); }));
+
+        const grid = card.querySelector('div.grid');
+        const col1 = el('<div></div>');
+        const fPrompt = textarea({ value: q.prompt, placeholder: 'Enunciado', className: 'h-24' });
+        col1.appendChild(wrapField('Enunciado', fPrompt));
+
+        const col2 = el('<div></div>');
+        const opts = el('<div class="space-y-2"></div>');
+        q.options.forEach((opt, oIdx) => {
+          const row = el('<div class="grid grid-cols-12 gap-2 items-center"></div>');
+          const fOpt = textInput({ value: opt, placeholder: `Opción ${oIdx+1}`, className: 'col-span-9' });
+          const radio = el(`<input type="radio" name="ans_${q.id}" class="col-span-1" ${q.answerIndex === oIdx ? 'checked' : ''} />`);
+          const del = buttonSecondary('Eliminar', () => { q.options.splice(oIdx, 1); if (q.answerIndex === oIdx) q.answerIndex = 0; saveState(); renderView(); });
+          row.appendChild(fOpt); row.appendChild(radio); row.appendChild(del);
+          opts.appendChild(row);
+          if (!q._cached) q._cached = { options: [] };
+          q._cached.options.push({ fOpt, radio, oIdx });
+        });
+        const addOpt = buttonSecondary('+ Opción', () => { q.options.push(''); saveState(); renderView(); });
+        col2.appendChild(el('<div class="text-xs text-slate-500 mb-1">Opciones (marca la correcta)</div>'));
+        col2.appendChild(opts);
+        col2.appendChild(el('<div class="mt-2"></div>'));
+        col2.appendChild(addOpt);
+
+        const col3 = el('<div></div>');
+        const playBtn = buttonPrimary('Jugar', () => playQuiz([q]));
+        col3.appendChild(el('<div class="text-xs text-slate-500 mb-1">Vista previa</div>'));
+        col3.appendChild(playBtn);
+
+        grid.appendChild(col1); grid.appendChild(col2); grid.appendChild(col3);
+        list.appendChild(card);
+
+        fPrompt.addEventListener('input', () => { q.prompt = fPrompt.value; saveState(); });
+        q._cached.options.forEach(({ fOpt, radio, oIdx }) => {
+          fOpt.addEventListener('input', () => { q.options[oIdx] = fOpt.value; saveState(); });
+          radio.addEventListener('change', () => { q.answerIndex = oIdx; saveState(); renderView(); });
+        });
+      });
+
+      // Play all questions
+      const playAll = buttonPrimary('Jugar (todos)', () => playQuiz(state.questionBank), 'mt-4');
+
+      container.appendChild(tools);
+      container.appendChild(list);
+      container.appendChild(playAll);
+    }
+
+    function createEmptyQuestion() {
+      return { id: crypto.randomUUID(), prompt: '', options: ['', '', '', ''], answerIndex: 0 };
+    }
+
+    function playQuiz(questions) {
+      if (!questions || questions.length === 0) { alert('No hay preguntas'); return; }
+      const idxs = [...questions.keys()];
+      let score = 0; let total = 0;
+
+      function ask(i) {
+        const q = questions[i];
+        const answer = prompt([q.prompt, ...q.options.map((o, k) => `${k+1}) ${o}`)].join('\n\n') + '\n\nEscribe el número de tu respuesta:');
+        const ai = Number(answer) - 1;
+        total++;
+        if (ai === q.answerIndex) score++;
+      }
+      idxs.forEach(i => ask(i));
+      alert(`Puntaje: ${score}/${total}`);
+      trackEvent('game_played', { score, total });
+    }
+
+    function docxFromQuestionBank(qs) {
+      const p = window.docx;
+      const { head, inst, sep, foot } = docxLetterheadParagraphs();
+      const rows = [[ 'Pregunta', 'Opción correcta' ]];
+      for (const q of qs) {
+        rows.push([ q.prompt, q.options[q.answerIndex] || '' ]);
+      }
+      return new p.Document({ sections: [{ children: [
+        head, inst, sep,
+        docxTitle('Banco de Preguntas'),
+        docxTableFromRows(rows),
+        sep, foot
+      ]}]});
+    }
+
+    // -------------------------------
+    // Pricing
+    // -------------------------------
+    function renderPricing(container) {
+      const plans = [
+        { name: 'Gratis', price: '$0', perks: ['Exportar JSON', 'Banco de preguntas básico'], cta: 'Empezar', plan: 'Free' },
+        { name: 'Pro', price: '$9/mes', perks: ['Exportar DOCX', 'IA Metodologías', 'Paywall overlay'], cta: 'Comprar', plan: 'Pro', pro: true },
+        { name: 'Equipo', price: '$29/mes', perks: ['Todo Pro', 'Colaboración', 'Soporte prioritario'], cta: 'Comprar', plan: 'Equipo', pro: true },
+        { name: 'Institucional', price: 'Contáctanos', perks: ['SSO', 'SLAs', 'Implementación'], cta: 'Contactar', plan: 'Institucional', pro: true },
+      ];
+
+      const grid = el('<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>');
+
+      plans.forEach(pl => {
+        const card = el(`<div class="rounded-xl border ${pl.pro ? 'border-brand-300' : 'border-slate-200'} bg-white p-5">
+          <div class="text-sm font-medium">${pl.name}</div>
+          <div class="text-2xl font-semibold mt-1">${pl.price}</div>
+          <ul class="mt-3 space-y-1 text-sm text-slate-600"></ul>
+          <div class="mt-4"></div>
+        </div>`);
+        const ul = card.querySelector('ul');
+        pl.perks.forEach(pk => ul.appendChild(el(`<li class="flex items-start gap-2"><span class="text-emerald-600">✔</span><span>${pk}</span></li>`)));
+        const actions = card.querySelector('div.mt-4');
+        if (pl.pro) {
+          const link = el(`<a href="https://example-store.lemonsqueezy.com/checkout/buy/${pl.plan.toLowerCase()}" class="ls-open inline-flex items-center justify-center w-full rounded-md bg-brand-600 hover:bg-brand-700 text-white text-sm px-3 py-2" data-ls-checkout="https://example-store.lemonsqueezy.com/checkout/buy/${pl.plan.toLowerCase()}">${pl.cta}</a>`);
+          actions.appendChild(link);
+          const sim = buttonSecondary('Simular compra', () => simulatePurchase(pl.plan), 'w-full mt-2');
+          actions.appendChild(sim);
+        } else {
+          const start = buttonSecondary(pl.cta, () => { if (!state.user) navTo('auth'); else alert('Ya estás usando el plan Gratis.'); }, 'w-full');
+          actions.appendChild(start);
+        }
+        grid.appendChild(card);
+      });
+
+      const notes = el('<div class="mt-6 rounded-xl border border-slate-200 bg-white p-5"></div>');
+      notes.appendChild(el('<div class="text-sm font-medium">Integración real de pagos y webhooks</div>'));
+      notes.appendChild(el('<div class="text-xs text-slate-600 mt-2">Revisa el bloque "Pagos (Lemon Squeezy)" y "Webhooks" embebido en este archivo para implementar en tu servidor (ej. Firebase Functions).</div>'));
+
+      container.appendChild(grid);
+      container.appendChild(notes);
+    }
+
+    function simulatePurchase(plan) {
+      if (!state.user) { alert('Inicia sesión para asociar el plan.'); navTo('auth'); return; }
+      state.user.plan = plan;
+      saveState();
+      renderHeaderAndFooter();
+      alert('Compra simulada: plan ' + plan);
+      trackEvent('purchase_completed_simulated', { plan });
+    }
+
+    // -------------------------------
+    // Legal pages
+    // -------------------------------
+    function renderLegal(container) {
+      const card = el('<div class="rounded-xl border border-slate-200 bg-white p-5 prose prose-sm max-w-none"></div>');
+      card.appendChild(el('<h3>Términos de Servicio</h3>'));
+      card.appendChild(el('<p>Este MVP se ofrece tal cual, con fines educativos y de demostración. La información se guarda localmente en tu navegador.</p>'));
+      card.appendChild(el('<h3>Política de Privacidad</h3>'));
+      card.appendChild(el('<p>No se envían datos a servidores. Para uso en producción, integra autenticación, base de datos y cifrado.</p>'));
+      container.appendChild(card);
+    }
+
+    // -------------------------------
+    // Analytics (simulated funnel)
+    // -------------------------------
+    function renderAnalytics(container) {
+      const events = state.analytics.events || [];
+      const counts = {};
+      for (const e of events) counts[e.name] = (counts[e.name] || 0) + 1;
+
+      const card = el('<div class="rounded-xl border border-slate-200 bg-white p-5"></div>');
+      card.appendChild(el('<div class="text-sm font-medium">Analítica y Activación (simulado)</div>'));
+      const grid = el('<div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4"></div>');
+      const funnel = [ 'page_view', 'paywall_shown', 'export_json', 'export_docx', 'purchase_completed_simulated', 'game_played' ];
+      funnel.forEach(name => {
+        const box = el(`<div class="rounded-lg border border-slate-200 p-4"><div class="text-xs text-slate-500">${name}</div><div class="text-2xl font-semibold">${counts[name] || 0}</div></div>`);
+        grid.appendChild(box);
+      });
+      card.appendChild(grid);
+      container.appendChild(card);
+    }
+
+    // -------------------------------
+    // Auth helper buttons in header modal
+    // -------------------------------
+    function wirePaywall() {
+      document.getElementById('paywall-close').addEventListener('click', closePaywall);
+      document.getElementById('simulate-purchase').addEventListener('click', () => simulatePurchase('Pro'));
+      // If Lemon Squeezy overlay is used, analytics hooks can be wired here if the library exposes events.
+    }
+
+    // -------------------------------
+    // Nav & Views
+    // -------------------------------
+    function renderNav() {
+      const nav = document.getElementById('nav');
+      nav.innerHTML = '';
+      const current = getRoute();
+      routes.forEach(r => {
+        const a = el(`<button class="px-3 py-1.5 text-sm rounded-md ${current === r.id ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}">${r.label}</button>`);
+        a.addEventListener('click', () => navTo(r.id));
+        nav.appendChild(a);
+      });
+    }
+
+    function renderView() {
+      const v = document.getElementById('view');
+      v.innerHTML = '';
+      const route = getRoute();
+      switch (route) {
+        case 'dashboard': renderDashboard(v); break;
+        case 'syllabi': renderSyllabi(v); break;
+        case 'methodologies': renderMethodologies(v); break;
+        case 'lesson-plans': renderLessonPlans(v); break;
+        case 'evaluations': renderEvaluations(v); break;
+        case 'scripts': renderScripts(v); break;
+        case 'games': renderGames(v); break;
+        case 'pricing': renderPricing(v); break;
+        case 'legal': renderLegal(v); break;
+        case 'analytics': renderAnalytics(v); break;
+        case 'settings': renderSettings(v); break;
+        case 'auth': renderAuth(v); break;
+        default: v.appendChild(el('<div>404</div>'));
+      }
+    }
+
+    // -------------------------------
+    // App init
+    // -------------------------------
+    function init() {
+      renderHeaderAndFooter();
+      renderNav();
+      renderView();
+      wirePaywall();
+      trackEvent('page_view', { route: getRoute() });
+    }
+
+    window.addEventListener('load', init);
+  </script>
+</body>
+</html>
