@@ -556,6 +556,41 @@
       });
       left.appendChild(addBtn);
 
+      // Asistente IA (simulado) y Importar archivo
+      const aiBtn = buttonSecondary('Asistente IA (simulado)', () => requirePro('syllabi_ai', () => {
+        const p = prompt('Describe el curso o pega un temario para generar un sílabos (simulado):');
+        if (!p) return;
+        const s = simulateAISyllabus(p);
+        state.syllabi.push(s);
+        saveState();
+        renderView();
+      }));
+      right.appendChild(aiBtn);
+
+      const fileInput = el('<input type="file" accept=".json,.txt" class="hidden" />');
+      const importBtn = buttonSecondary('Importar archivo', () => fileInput.click());
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          let data;
+          try { data = JSON.parse(text); } catch { data = text; }
+          const s = importSyllabusFromData(data);
+          state.syllabi.push(s);
+          saveState();
+          renderView();
+          alert('Sílabos importado.');
+        } catch (e) {
+          console.error('Import error', e);
+          alert('No se pudo importar el archivo.');
+        } finally {
+          fileInput.value = '';
+        }
+      });
+      right.appendChild(importBtn);
+      tools.appendChild(fileInput);
+
       const list = el('<div class="mt-4 grid grid-cols-1 gap-3"></div>');
 
       if (state.syllabi.length === 0) list.appendChild(emptyState('No hay sílabos. Crea uno nuevo.'));
@@ -738,6 +773,84 @@
           ]
         }]
       });
+    }
+
+    // IA y carga de archivos (simulados) para sílabos
+    function simulateAISyllabus(promptText) {
+      const s = createEmptySyllabus();
+      const titleFromPrompt = (promptText || '').split('\n')[0].slice(0, 80).trim();
+      s.courseTitle = titleFromPrompt || 'Curso generado (IA simulada)';
+      s.description = 'Borrador generado a partir del prompt (simulado).\n\n' + (promptText || '');
+
+      const ra1 = { id: crypto.randomUUID(), code: 'RA1', description: 'Comprende conceptos fundamentales del curso.' };
+      const ra2 = { id: crypto.randomUUID(), code: 'RA2', description: 'Aplica los conceptos en situaciones prácticas.' };
+      const ra3 = { id: crypto.randomUUID(), code: 'RA3', description: 'Diseña y comunica soluciones a problemas reales.' };
+      s.learningOutcomes = [ra1, ra2, ra3];
+
+      s.units = [
+        { title: 'Unidad 1: Fundamentos', topics: [ { text: 'Definiciones clave', raId: ra1.id }, { text: 'Contexto y alcance', raId: ra1.id } ] },
+        { title: 'Unidad 2: Aplicación', topics: [ { text: 'Estudios de caso', raId: ra2.id }, { text: 'Laboratorio guiado', raId: ra2.id } ] },
+        { title: 'Unidad 3: Proyecto', topics: [ { text: 'Propuesta de solución', raId: ra3.id }, { text: 'Presentación final', raId: ra3.id } ] },
+      ];
+
+      s.evaluationPlan = [
+        { activity: 'Quices', weight: 20, raId: ra1.id },
+        { activity: 'Proyecto', weight: 40, raId: ra2.id },
+        { activity: 'Examen final', weight: 40, raId: ra3.id },
+      ];
+
+      return s;
+    }
+
+    function importSyllabusFromData(data) {
+      // Acepta JSON compatible o texto libre (simulado)
+      const s = createEmptySyllabus();
+      if (!data) return s;
+      if (typeof data === 'string') {
+        s.courseTitle = (data.split('\n')[0] || 'Curso importado').slice(0, 80);
+        s.description = data.slice(0, 2000);
+        // Genera RAs mínimos
+        const raA = { id: crypto.randomUUID(), code: 'RA1', description: 'Identifica ideas principales del material importado.' };
+        const raB = { id: crypto.randomUUID(), code: 'RA2', description: 'Relaciona conceptos con aplicaciones básicas.' };
+        s.learningOutcomes = [raA, raB];
+        s.units = [ { title: 'Unidad importada', topics: [ { text: 'Temas detectados (simulado)', raId: raA.id } ] } ];
+        s.evaluationPlan = [ { activity: 'Reporte breve', weight: 30, raId: raA.id }, { activity: 'Actividad práctica', weight: 70, raId: raB.id } ];
+        return s;
+      }
+
+      // Objeto JSON: mapeo flexible de campos comunes
+      s.courseTitle = data.courseTitle || data.title || 'Curso importado';
+      s.description = data.description || data.summary || '';
+
+      const rasRaw = Array.isArray(data.learningOutcomes) ? data.learningOutcomes : (Array.isArray(data.RA) ? data.RA : (Array.isArray(data.outcomes) ? data.outcomes : []));
+      s.learningOutcomes = rasRaw.map((ra, i) => {
+        if (typeof ra === 'string') return { id: crypto.randomUUID(), code: 'RA' + (i+1), description: ra };
+        return { id: ra.id || crypto.randomUUID(), code: ra.code || ('RA' + (i+1)), description: ra.description || ra.desc || '' };
+      });
+      if (s.learningOutcomes.length === 0) {
+        s.learningOutcomes = [ { id: crypto.randomUUID(), code: 'RA1', description: '' } ];
+      }
+
+      const raIdByIndex = (idx) => (s.learningOutcomes[idx]?.id || s.learningOutcomes[0].id);
+
+      const unitsRaw = Array.isArray(data.units) ? data.units : (Array.isArray(data.modules) ? data.modules : []);
+      s.units = unitsRaw.map((u) => {
+        const title = u.title || u.name || 'Unidad';
+        const topicsRaw = Array.isArray(u.topics) ? u.topics : (Array.isArray(u.items) ? u.items : []);
+        const topics = topicsRaw.map((t, idx) => {
+          if (typeof t === 'string') return { text: t, raId: raIdByIndex(idx % s.learningOutcomes.length) };
+          return { text: t.text || t.topic || '', raId: t.raId || raIdByIndex(idx % s.learningOutcomes.length) };
+        });
+        return { title, topics };
+      });
+
+      const evalRaw = Array.isArray(data.evaluationPlan) ? data.evaluationPlan : (Array.isArray(data.assessment) ? data.assessment : []);
+      s.evaluationPlan = evalRaw.map((e, idx) => {
+        if (typeof e === 'string') return { activity: e, weight: 0, raId: raIdByIndex(idx % s.learningOutcomes.length) };
+        return { activity: e.activity || e.name || '', weight: Number(e.weight || 0), raId: e.raId || raIdByIndex(idx % s.learningOutcomes.length) };
+      });
+
+      return s;
     }
 
     // -------------------------------
